@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using Microsoft.Extensions.Configuration;
+using System.IO;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Windows;
@@ -10,7 +11,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
-using Microsoft.Extensions.Configuration;
+
 
 namespace ConfigurationJSON
 {
@@ -21,74 +22,35 @@ namespace ConfigurationJSON
     {
         private const string configFilePath = "appsettings.json";
 
+        private const string fileSettings = "FormSettings";
+
         public MainWindow()
         {
             InitializeComponent();
 
-            IConfiguration configuration = ReadConfiguration();
+            Settings settings = ReadConfiguration();
 
-            ApplyConfiguration(configuration);
+            ApplyConfiguration(settings);
         }
 
-        private static IConfiguration ReadConfiguration()
+        private static Settings ReadConfiguration()
         {
-            return new ConfigurationBuilder()
+            var configuration = new ConfigurationBuilder()
                 .AddJsonFile(configFilePath)
                 .Build();
+
+            Settings infoSettings = new();
+            configuration.GetSection(fileSettings).Bind(infoSettings);
+
+            return infoSettings;
         }
 
-        private static Dictionary<string, string> ReadConfigurationValues(IConfiguration configuration)
+        private void ApplyConfiguration(Settings settings)
         {
-            var config = new Dictionary<string, string>();
-
-            if (File.Exists(configFilePath))
-            {
-                foreach (string line in File.ReadAllLines(configFilePath))
-                {
-                    if (line != null && line.Contains(":"))
-                    {
-                        string[] splitted = line.Split(':', 2);
-                        string key = splitted[0].Trim().Trim('"');
-                        string value = splitted[1].Trim().Trim('"', ',');
-                        config[key] = value;
-                    }
-                }
-            }
-
-            return config;
-        }
-
-        private void ApplyConfiguration(IConfiguration configuration)
-        {
-            var values = ReadConfigurationValues(configuration);
-            string? height = values["Height"];
-            string? width = values["Width"];
-            string? color = values["Color"];
-            string? message = values["Message"];
-
-            if (double.TryParse(height, out double parsedHeight))
-            {
-                this.Height = parsedHeight;
-            }
-
-            if (double.TryParse(width, out double parsedWidth))
-            {
-                this.Width = parsedWidth;
-            }
-
-            if (!string.IsNullOrEmpty(color))
-            {
-                try
-                {
-                    this.Background = (SolidColorBrush?) new BrushConverter().ConvertFromString(color) ?? Brushes.Blue;
-                }
-                catch (FormatException)
-                {
-                    MessageBox.Show($"Invalid color format: {color}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-                }
-            }
-
-            MessageLabel.Content = message ?? "Default Message";
+            this.Height = settings.Size.Height;
+            this.Width = settings.Size.Width;
+            this.MessageLabel.Content = settings.Message;
+            this.Background = (Brush?) new BrushConverter().ConvertFromString(settings.Color) ?? Brushes.Blue;
         }
 
     }
